@@ -72,6 +72,9 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 <div class="modal" id="modal">
   <div class="box">
     <h3 id="mTitle">✏️ 补充</h3>
+    <select id="mField" style="display:none;width:100%;border:1px solid #d8e4dc;border-radius:10px;padding:9px;font-size:14px;margin-top:8px">
+      <option value="dui">应对核心</option><option value="yang">阳谋</option><option value="yin">阴谋</option>
+    </select>
     <textarea id="mText" placeholder="你知道的坑、怎么避、亲身经历……都可以写"></textarea>
     <input id="mNick" placeholder="昵称（可不填）">
     <div class="row"><button class="b-cancel" id="mCancel">取消</button><button class="b-ok" id="mOk">提交</button></div>
@@ -107,6 +110,7 @@ function render() {
         + '<p class="ok"><b>✅ 应对核心</b><br>' + esc(x.dui) + '</p>'
         + '</div>'
         + '<button class="btn-note" data-t="pian:' + x.n + '">✏️ 补充这条</button>'
+        + '<button class="btn-note" data-e="' + x.n + '" style="color:#d9534f">✏️ 我要改这条</button>'
         + '<div class="pn">' + notesHtml('pian:' + x.n) + '</div></details>';
     }).join('');
     var sub = UGC.filter(function (x) { return x.kind === 'pian' && hit(x.text); }).slice().reverse();
@@ -118,6 +122,9 @@ function render() {
     box.innerHTML = cardsHtml;
     Array.prototype.forEach.call(box.querySelectorAll('.btn-note[data-t]'), function (el) {
       el.onclick = function () { openNote(el.getAttribute('data-t'), '✏️ 补充这条防坑'); };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.btn-note[data-e]'), function (el) {
+      el.onclick = function () { openEditPian(parseInt(el.getAttribute('data-e'), 10)); };
     });
     return;
   }
@@ -153,26 +160,54 @@ function reloadUgc() {
     .then(function (j) { UGC = (j.items || []); render(); }).catch(function () {});
 }
 function openNote(target, title) {
+  editPian = 0;
   noteTarget = target;
+  document.getElementById('mField').style.display = 'none';
   document.getElementById('mTitle').textContent = title || '✏️ 补充';
   document.getElementById('mText').value = '';
   document.getElementById('modal').classList.add('on');
 }
 document.getElementById('addPian').onclick = function () { openNote('pian-new', '➕ 投稿一个新坑'); };
+var editPian = 0;
+function openEditPian(n) {
+  editPian = n;
+  var x = PIAN.filter(function (y) { return y.n === n; })[0] || {};
+  var mf = document.getElementById('mField');
+  mf.style.display = 'block'; mf.value = 'dui';
+  document.getElementById('mText').value = x['dui'] || '';
+  document.getElementById('mTitle').textContent = '✏️ 修改 #' + n + ' ' + (x.name || '');
+  document.getElementById('modal').classList.add('on');
+}
+document.getElementById('mField').onchange = function () {
+  var x = PIAN.filter(function (y) { return y.n === editPian; })[0] || {};
+  document.getElementById('mText').value = x[this.value] || '';
+};
 document.getElementById('mCancel').onclick = function () { document.getElementById('modal').classList.remove('on'); };
 document.getElementById('mOk').onclick = function () {
   var text = document.getElementById('mText').value.trim();
   if (!text) { alert('先写点内容吧'); return; }
   var nick = document.getElementById('mNick').value.trim();
+  var isEdit = !!editPian;
+  var fld = isEdit ? document.getElementById('mField').value : '';
+  var x0 = isEdit ? (PIAN.filter(function (y) { return y.n === editPian; })[0] || {}) : {};
   var kind = noteTarget === 'pian-new' ? 'pian' : 'note';
+  var payload = isEdit
+    ? { action: 'jjs_submit', kind: 'edit', target: 'pian:' + editPian + ':' + fld, old: x0[fld] || '', text: text, nick: nick }
+    : { action: 'jjs_submit', kind: kind, target: noteTarget === 'pian-new' ? '' : noteTarget, text: text, nick: nick };
   this.disabled = true; this.textContent = '提交中…';
   var self = this;
-  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_submit', kind: kind, target: noteTarget === 'pian-new' ? '' : noteTarget, text: text, nick: nick }) })
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       self.disabled = false; self.textContent = '提交';
       if (j.ok) {
         document.getElementById('modal').classList.remove('on');
+        if (isEdit) {
+          if (j.st === 'ok') { alert('✅ AI 采纳了你的修改，页面马上刷新'); location.reload(); }
+          else if (j.st === 'del') alert('这条修改被 AI 拦下了（更差 / 乱改 / 广告）');
+          else alert('已提交，等待审核');
+          return;
+        }
         alert(j.st === 'ok' ? '已通过 AI 审核，已经显示出来啦！' : (j.st === 'del' ? '这条被 AI 审核拦下了（疑似广告 / 灌水 / 不合规）' : '已提交，等待审核'));
         reloadUgc();
       } else alert('提交失败：' + (j.error || '未知错误'));
@@ -185,6 +220,8 @@ Promise.all([
   fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) }).then(function (r) { return r.json(); }).catch(function () { return { items: [] }; })
 ]).then(function (arr) {
   PIAN = arr[0]; TREES = arr[1].trees || []; UGC = (arr[2] && arr[2].items) || [];
+  var ED = (arr[2] && arr[2].edits) || {};
+  PIAN.forEach(function (x) { ['yang', 'yin', 'dui'].forEach(function (f) { var k = 'pian:' + x.n + ':' + f; if (ED[k]) x[f] = ED[k]; }); });
   renderTabs(); render();
   // 每次打开页面顺便让 AI 抽查一遍（5 分钟节流，服务端控）
   fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_ai_sweep' }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.changed) reloadUgc(); }).catch(function () {});
