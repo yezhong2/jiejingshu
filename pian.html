@@ -147,6 +147,11 @@ function notesHtml(target) {
     return '<div class="n">' + esc(n.text) + '<div class="by">—— ' + esc(n.nick || '匿名') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</div></div>';
   }).join('');
 }
+function reloadUgc() {
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) { UGC = (j.items || []); render(); }).catch(function () {});
+}
 function openNote(target, title) {
   noteTarget = target;
   document.getElementById('mTitle').textContent = title || '✏️ 补充';
@@ -168,7 +173,8 @@ document.getElementById('mOk').onclick = function () {
       self.disabled = false; self.textContent = '提交';
       if (j.ok) {
         document.getElementById('modal').classList.remove('on');
-        alert('已提交，审核通过后会显示，谢谢！');
+        alert(j.st === 'ok' ? '已通过 AI 审核，已经显示出来啦！' : (j.st === 'del' ? '这条被 AI 审核拦下了（疑似广告 / 灌水 / 不合规）' : '已提交，等待审核'));
+        reloadUgc();
       } else alert('提交失败：' + (j.error || '未知错误'));
     }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
 };
@@ -180,6 +186,8 @@ Promise.all([
 ]).then(function (arr) {
   PIAN = arr[0]; TREES = arr[1].trees || []; UGC = (arr[2] && arr[2].items) || [];
   renderTabs(); render();
+  // 每次打开页面顺便让 AI 抽查一遍（5 分钟节流，服务端控）
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_ai_sweep' }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.changed) reloadUgc(); }).catch(function () {});
 }).catch(function (e) { document.getElementById('cnt').textContent = '加载失败：' + e; });
 </script>
 </body>
