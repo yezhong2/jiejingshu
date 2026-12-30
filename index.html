@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>捷径树 · 少走弯路 全方面成长</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:70px}
+.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:22px 18px 26px;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(15,157,88,.25)}
+.logo{font-size:26px;font-weight:800;letter-spacing:2px}
+.sub{font-size:13px;opacity:.9;margin-top:2px}
+.search{display:flex;gap:8px;padding:0 14px;margin-top:-16px}
+.search input{flex:1;border:0;border-radius:24px;padding:13px 16px;font-size:15px;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.08);outline:0}
+.search button{border:0;border-radius:24px;background:#0f9d58;color:#fff;font-size:15px;padding:0 18px;font-weight:700;box-shadow:0 4px 12px rgba(15,157,88,.3)}
+.cats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:16px 14px 4px}
+.cat{background:#fff;border-radius:14px;padding:14px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.cat .e{font-size:22px}
+.cat .n{font-size:14px;font-weight:600}
+.cat .c{font-size:11px;color:#8a9a90;margin-left:auto}
+.cat.on{outline:2px solid #0f9d58;background:#eafaf1}
+h3{padding:16px 16px 6px;font-size:16px}
+.list{padding:0 14px}
+.item{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.item .t{font-size:16px;font-weight:700}
+.item .s{font-size:13px;color:#5c6e63;margin-top:4px}
+.item .m{font-size:12px;color:#8a9a90;margin-top:8px;display:flex;gap:10px;flex-wrap:wrap}
+.tag{background:#eafaf1;color:#0f9d58;border-radius:8px;padding:1px 8px;font-weight:600}
+.req{margin:6px 14px 14px;background:#fff7e6;border:1px dashed #f0a020;border-radius:12px;padding:12px;font-size:14px}
+.req button{border:0;background:#f0a020;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;margin-left:6px}
+.nav{position:fixed;left:0;right:0;bottom:0;height:56px;background:#fff;display:flex;border-top:1px solid #e6eee9;box-shadow:0 -2px 10px rgba(0,0,0,.04)}
+.nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
+.nav a.on{color:#0f9d58;font-weight:800}
+.empty{padding:24px;text-align:center;color:#8a9a90;font-size:14px}
+</style>
+</head>
+<body>
+<header class="hd">
+  <div class="logo">捷径树</div>
+  <div class="sub">少走弯路 · 全方面成长</div>
+</header>
+<div class="search">
+  <input id="q" placeholder="我想…… 比如：找个副业">
+  <button id="go">搜一搜</button>
+</div>
+<div id="cats" class="cats"></div>
+<h3 id="listTitle">🔥 热门路线</h3>
+<div id="list" class="list"></div>
+<div class="req" id="reqBox" hidden></div>
+<nav class="nav"><a class="on" href="index.html">首页</a><a href="me.html">我的</a></nav>
+<script>
+var DATA = null, curCat = '', curQ = '';
+function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function go(id) { location.href = 'tree.html?id=' + encodeURIComponent(id); }
+
+function renderCats() {
+  var box = document.getElementById('cats');
+  var html = '<div class="cat' + (curCat === '' ? ' on' : '') + '" data-c="">'
+    + '<span class="e">🌳</span><span class="n">全部</span><span class="c">' + DATA.trees.length + '</span></div>';
+  DATA.cats.forEach(function (c) {
+    var n = DATA.trees.filter(function (t) { return t.cat === c.id; }).length;
+    html += '<div class="cat' + (curCat === c.id ? ' on' : '') + '" data-c="' + c.id + '">'
+      + '<span class="e">' + c.emoji + '</span><span class="n">' + esc(c.name) + '</span><span class="c">' + n + '</span></div>';
+  });
+  box.innerHTML = html;
+  Array.prototype.forEach.call(box.querySelectorAll('.cat'), function (el) {
+    el.onclick = function () { curCat = el.getAttribute('data-c'); renderCats(); renderList(); };
+  });
+}
+
+function renderList() {
+  var list = DATA.trees.filter(function (t) {
+    if (curCat && t.cat !== curCat) return false;
+    if (curQ) {
+      var s = (t.title + ' ' + (t.summary || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
+      return s.indexOf(curQ.toLowerCase()) >= 0;
+    }
+    return true;
+  });
+  document.getElementById('listTitle').textContent = curQ ? ('搜索「' + curQ + '」的结果') : (curCat ? (DATA.cats.filter(function (c) { return c.id === curCat; })[0].name) : '🔥 热门路线');
+  var box = document.getElementById('list');
+  if (!list.length) { box.innerHTML = '<div class="empty">这棵树还没长出来 🌱</div>'; }
+  else {
+    box.innerHTML = list.map(function (t) {
+      return '<div class="item" data-id="' + t.id + '">'
+        + '<div class="t">' + esc(t.title) + '</div>'
+        + '<div class="s">' + esc(t.summary) + '</div>'
+        + '<div class="m"><span class="tag">' + esc(t.days ? (t.days + ' 天') : '随时') + '</span>'
+        + '<span>' + esc(t.cost || '') + '</span><span>难度 ' + '★'.repeat(t.difficulty || 1) + '</span></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.item'), function (el) { el.onclick = function () { go(el.getAttribute('data-id')); }; });
+  }
+  var rb = document.getElementById('reqBox');
+  if (curQ && !list.length) {
+    rb.hidden = false;
+    rb.innerHTML = '没找到「' + esc(curQ) + '」的树 —— <button id="reqBtn">求一棵</button>';
+    document.getElementById('reqBtn').onclick = function () {
+      var reqs = ls('jjs_reqs', []); reqs.push(curQ); sv('jjs_reqs', reqs);
+      rb.innerHTML = '已记下「' + esc(curQ) + '」的需求，做出来第一时间给你 👍';
+    };
+  } else rb.hidden = true;
+}
+
+document.getElementById('go').onclick = function () { curQ = document.getElementById('q').value.trim(); curCat = ''; renderCats(); renderList(); };
+document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
+
+fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (j) {
+  DATA = j; renderCats(); renderList();
+}).catch(function (e) {
+  document.getElementById('list').innerHTML = '<div class="empty">加载失败：' + esc(e) + '</div>';
+});
+</script>
+</body>
+</html>
