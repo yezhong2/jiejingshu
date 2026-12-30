@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>我的 · 捷径树</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:70px}
+.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:22px 18px 24px;border-radius:0 0 22px 22px}
+.hd .h{font-size:22px;font-weight:800}
+.stats{display:flex;gap:10px;margin:-14px 14px 0;position:relative}
+.stat{flex:1;background:#fff;border-radius:14px;padding:12px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.stat b{display:block;font-size:22px;color:#0f9d58}
+.stat span{font-size:12px;color:#8a9a90}
+h3{padding:16px 16px 6px;font-size:15px}
+.list{padding:0 14px}
+.item{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.item .t{font-weight:700;font-size:15px}
+.item .s{font-size:12px;color:#8a9a90;margin-top:2px}
+.mini{height:6px;background:#e6eee9;border-radius:4px;margin-top:8px;overflow:hidden}
+.mini i{display:block;height:100%;background:#0f9d58}
+.empty{padding:18px;color:#8a9a90;font-size:13px}
+.clr{margin:18px 14px 0;text-align:center}
+.clr button{border:0;background:#fff;color:#d9534f;border-radius:10px;padding:10px 16px;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.nav{position:fixed;left:0;right:0;bottom:0;height:56px;background:#fff;display:flex;border-top:1px solid #e6eee9}
+.nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
+.nav a.on{color:#0f9d58;font-weight:800}
+</style>
+</head>
+<body>
+<div class="hd"><div class="h">我的进度</div><div style="font-size:13px;opacity:.9">走过多少步，都算数 👣</div></div>
+<div class="stats">
+  <div class="stat"><b id="s1">0</b><span>完成步数</span></div>
+  <div class="stat"><b id="s2">0</b><span>在走的路</span></div>
+  <div class="stat"><b id="s3">0</b><span>走完的树</span></div>
+</div>
+<h3>🚶 正在走</h3>
+<div class="list" id="doing"><div class="empty">还没开始——去首页选一棵 🌳</div></div>
+<h3>✅ 已走完</h3>
+<div class="list" id="done"></div>
+<div class="clr"><button id="clr">清空我的进度</button></div>
+<nav class="nav"><a href="index.html">首页</a><a class="on" href="me.html">我的</a></nav>
+<script>
+function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var prog = ls('jjs_prog', {});
+fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (data) {
+  var doing = [], done = [], allDone = 0;
+  data.trees.forEach(function (t) {
+    var map = prog[t.id] && prog[t.id].steps ? prog[t.id].steps : {};
+    var ids = [];
+    t.stages.forEach(function (st) { st.steps.forEach(function (s) { ids.push(s.id); }); });
+    var n = ids.filter(function (x) { return map[x]; }).length;
+    if (!n) return;
+    allDone += n;
+    var item = { t: t, n: n, total: ids.length };
+    if (n >= ids.length) done.push(item); else doing.push(item);
+  });
+  document.getElementById('s1').textContent = allDone;
+  document.getElementById('s2').textContent = doing.length;
+  document.getElementById('s3').textContent = done.length;
+  function render(box, arr) {
+    if (!arr.length) { box.innerHTML = '<div class="empty">还没有</div>'; return; }
+    box.innerHTML = arr.map(function (x) {
+      return '<div class="item" onclick="location.href=\'tree.html?id=' + x.t.id + '\'">'
+        + '<div class="t">' + esc(x.t.title) + '</div>'
+        + '<div class="s">' + x.n + ' / ' + x.total + ' 步</div>'
+        + '<div class="mini"><i style="width:' + Math.round(x.n * 100 / x.total) + '%"></i></div></div>';
+    }).join('');
+  }
+  render(document.getElementById('doing'), doing);
+  render(document.getElementById('done'), done);
+});
+document.getElementById('clr').onclick = function () {
+  if (confirm('确定清空所有进度？')) { localStorage.removeItem('jjs_prog'); location.reload(); }
+};
+</script>
+</body>
+</html>
