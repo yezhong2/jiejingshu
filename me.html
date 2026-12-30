@@ -46,7 +46,7 @@ function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse
 function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 var prog = ls('jjs_prog', {});
-fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (data) {
+fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (data) {
   var doing = [], done = [], allDone = 0;
   data.trees.forEach(function (t) {
     var map = prog[t.id] && prog[t.id].steps ? prog[t.id].steps : {};
