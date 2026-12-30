@@ -34,6 +34,21 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 .empty{padding:30px;text-align:center;color:#8a9a90}
 .nav{margin:18px 14px 0;display:flex;gap:10px}
 .nav a{flex:1;text-align:center;background:#fff;border-radius:12px;padding:12px;text-decoration:none;color:#0f9d58;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.note{margin:16px 14px 0;background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.note h4{font-size:14px;color:#0f9d58}
+.note .n{font-size:13.5px;color:#33463b;margin-top:10px;background:#f6faf7;border-radius:10px;padding:10px}
+.note .by{font-size:11px;color:#8a9a90;margin-top:4px}
+.btn2{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;background:#eafaf1;color:#0f9d58;font-size:14px;font-weight:700;padding:11px}
+.modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99;padding:18px}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px}
+.box h3{font-size:16px;padding:0}
+.box textarea{width:100%;height:120px;border:1px solid #d8e4dc;border-radius:10px;padding:10px;font-size:14px;margin-top:10px;outline:0;font-family:inherit}
+.box input{width:100%;border:1px solid #d8e4dc;border-radius:10px;padding:9px 10px;font-size:14px;margin-top:8px;outline:0}
+.box .row{display:flex;gap:8px;margin-top:12px}
+.box .row button{flex:1;border:0;border-radius:10px;padding:11px;font-size:14px;font-weight:700}
+.b-ok{background:#0f9d58;color:#fff}
+.b-cancel{background:#eef4f0;color:#5c6e63}
 </style>
 </head>
 <body>
@@ -50,6 +65,19 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
   <div class="pbar"><i id="pbar"></i></div>
 </div>
 <div id="body"></div>
+<div class="note" id="notes">
+  <h4>💬 网友补充 / 纠错</h4>
+  <div id="noteList"></div>
+  <button class="btn2" id="addNote">✏️ 我要补充 / 纠错</button>
+</div>
+<div class="modal" id="modal">
+  <div class="box">
+    <h3>✏️ 补充 / 纠错</h3>
+    <textarea id="mText" placeholder="你知道的坑、更好的做法、链接……都可以写"></textarea>
+    <input id="mNick" placeholder="昵称（可不填）">
+    <div class="row"><button class="b-cancel" id="mCancel">取消</button><button class="b-ok" id="mOk">提交</button></div>
+  </div>
+</div>
 <div class="nav"><a href="index.html">🌳 看别的树</a><a href="me.html">👣 我的进度</a></div>
 <script>
 function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
@@ -114,6 +142,43 @@ fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
     };
   });
 }).catch(function (e) { document.getElementById('title').textContent = '加载失败'; document.getElementById('summary').textContent = e; });
+
+// ---------- 网友补充（UGC：云函数 studio-proxy jjs_pull / jjs_submit） ----------
+var FC = 'https://studio-proxy-fqnkglmqva.cn-hangzhou.fcapp.run';
+var NOTES = [];
+function loadNotes() {
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      NOTES = (j.items || []).filter(function (x) { return x.target === id; });
+      renderNotes();
+    }).catch(function () {});
+}
+function renderNotes() {
+  var box = document.getElementById('noteList');
+  if (!NOTES.length) { box.innerHTML = '<div style="font-size:12px;color:#8a9a90;margin-top:6px">还没有人补充，第一个来～</div>'; return; }
+  box.innerHTML = NOTES.slice().reverse().map(function (n) {
+    var d = new Date(n.ts * 1000);
+    return '<div class="n">' + esc(n.text) + '<div class="by">—— ' + esc(n.nick || '匿名') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</div></div>';
+  }).join('');
+}
+document.getElementById('addNote').onclick = function () { document.getElementById('modal').classList.add('on'); };
+document.getElementById('mCancel').onclick = function () { document.getElementById('modal').classList.remove('on'); };
+document.getElementById('mOk').onclick = function () {
+  var text = document.getElementById('mText').value.trim();
+  if (!text) { alert('先写点内容吧'); return; }
+  var nick = document.getElementById('mNick').value.trim();
+  this.disabled = true; this.textContent = '提交中…';
+  var self = this;
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_submit', kind: 'note', target: id, text: text, nick: nick }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      self.disabled = false; self.textContent = '提交';
+      if (j.ok) { document.getElementById('mText').value = ''; document.getElementById('modal').classList.remove('on'); alert('已提交，谢谢补充！'); loadNotes(); }
+      else alert('提交失败：' + (j.error || '未知错误'));
+    }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
+};
+loadNotes();
 </script>
 </body>
 </html>
