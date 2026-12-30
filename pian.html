@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>防坑全表 · 捷径树</title>
+<title>防坑 · 捷径树</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:70px}
-.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:14px 16px 22px;border-radius:0 0 22px 22px}
-.back{display:inline-block;color:#fff;text-decoration:none;font-size:14px;opacity:.95}
-.h{font-size:22px;font-weight:800;margin-top:6px}
+.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:18px 16px 22px;border-radius:0 0 22px 22px}
+.h{font-size:22px;font-weight:800}
 .s{font-size:13px;opacity:.92;margin-top:2px}
-.search{padding:14px 14px 4px}
-.search input{width:100%;border:0;border-radius:12px;padding:12px 14px;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);outline:0}
+.tabs{display:flex;gap:8px;padding:12px 14px 2px}
+.tab{flex:1;text-align:center;background:#fff;border-radius:12px;padding:10px 4px;font-size:13px;font-weight:700;color:#5c6e63;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.tab.on{background:#0f9d58;color:#fff}
+.tab small{display:block;font-size:11px;opacity:.8;font-weight:400}
+.search{padding:10px 14px 0}
+.search input{width:100%;border:0;border-radius:12px;padding:11px 14px;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);outline:0}
 .cnt{padding:6px 16px;font-size:12px;color:#8a9a90}
 .list{padding:0 14px}
 .card{background:#fff;border-radius:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden}
@@ -27,47 +30,83 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 .bd b{font-size:13px;color:#0f9d58}
 .bd p.yin b{color:#d9534f}
 .bd p.ok{background:#eafaf1;border-radius:10px;padding:10px}
+.item{background:#fff;border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);cursor:pointer}
+.item .t{font-size:15px;font-weight:700}
+.item .s{font-size:13px;color:#5c6e63;margin-top:4px}
+.empty{padding:24px;text-align:center;color:#8a9a90}
 .nav{position:fixed;left:0;right:0;bottom:0;height:56px;background:#fff;display:flex;border-top:1px solid #e6eee9}
 .nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
 .nav a.on{color:#0f9d58;font-weight:800}
-.empty{padding:24px;text-align:center;color:#8a9a90}
 </style>
 </head>
 <body>
 <header class="hd">
-  <a class="back" href="index.html">← 返回</a>
-  <div class="h">🛡 防坑全表</div>
-  <div class="s">133 个职业的「阳谋 · 阴谋」与应对</div>
+  <div class="h">🛡 防坑</div>
+  <div class="s">133 个职业的阴阳谋 + 34 棵防坑树</div>
 </header>
+<div class="tabs">
+  <div class="tab on" data-t="all">防坑全表<small>133 个职业</small></div>
+  <div class="tab" data-t="ind">行业防坑<small>24 棵树</small></div>
+  <div class="tab" data-t="gen">通用防坑<small>10 棵树</small></div>
+</div>
 <div class="search"><input id="q" placeholder="搜职业 / 关键词（比如 开锁、月嫂、装修）"></div>
 <div class="cnt" id="cnt">加载中…</div>
 <div class="list" id="list"></div>
-<nav class="nav"><a href="index.html">首页</a><a class="on" href="pian.html">防坑全表</a></nav>
+<nav class="nav"><a href="index.html">首页</a><a class="on" href="pian.html">防坑</a><a href="me.html">我的</a></nav>
 <script>
-var DATA = [];
+var PIAN = [], TREES = [], curTab = 'all';
 function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function render() {
-  var q = (document.getElementById('q').value || '').trim().toLowerCase();
-  var list = DATA.filter(function (x) {
-    if (!q) return true;
-    return (x.name + ' ' + x.yang + ' ' + x.yin + ' ' + x.dui).toLowerCase().indexOf(q) >= 0;
+function kw() { return (document.getElementById('q').value || '').trim(); }
+function hit(s) { var q = kw().toLowerCase(); return !q || String(s).toLowerCase().indexOf(q) >= 0; }
+
+function renderTabs() {
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (el) {
+    el.classList.toggle('on', el.getAttribute('data-t') === curTab);
+    el.onclick = function () { curTab = el.getAttribute('data-t'); renderTabs(); render(); };
   });
-  document.getElementById('cnt').textContent = q ? ('找到 ' + list.length + ' / ' + DATA.length + ' 条') : ('共 ' + DATA.length + ' 条职业防坑');
-  var box = document.getElementById('list');
-  if (!list.length) { box.innerHTML = '<div class="empty">没找到，换个词试试</div>'; return; }
-  box.innerHTML = list.map(function (x) {
-    return '<details class="card">'
-      + '<summary><span class="no">' + x.n + '</span><span class="nm">' + esc(x.name) + '</span><span class="ar">▾</span></summary>'
-      + '<div class="bd">'
-      + '<p><b>🎭 阳谋（明着用规则 / 心理）</b><br>' + esc(x.yang) + '</p>'
-      + '<p class="yin"><b>🕳 阴谋（暗着骗）</b><br>' + esc(x.yin) + '</p>'
-      + '<p class="ok"><b>✅ 应对核心</b><br>' + esc(x.dui) + '</p>'
-      + '</div></details>';
-  }).join('');
 }
+
+function render() {
+  var box = document.getElementById('list'), cnt = document.getElementById('cnt');
+  if (curTab === 'all') {
+    var list = PIAN.filter(function (x) { return hit(x.name + ' ' + x.yang + ' ' + x.yin + ' ' + x.dui); });
+    cnt.textContent = kw() ? ('找到 ' + list.length + ' / ' + PIAN.length + ' 条') : ('共 ' + PIAN.length + ' 条职业防坑');
+    if (!list.length) { box.innerHTML = '<div class="empty">没找到，换个词试试</div>'; return; }
+    box.innerHTML = list.map(function (x) {
+      return '<details class="card">'
+        + '<summary><span class="no">' + x.n + '</span><span class="nm">' + esc(x.name) + '</span><span class="ar">▾</span></summary>'
+        + '<div class="bd">'
+        + '<p><b>🎭 阳谋（明着用规则 / 心理）</b><br>' + esc(x.yang) + '</p>'
+        + '<p class="yin"><b>🕳 阴谋（暗着骗）</b><br>' + esc(x.yin) + '</p>'
+        + '<p class="ok"><b>✅ 应对核心</b><br>' + esc(x.dui) + '</p>'
+        + '</div></details>';
+    }).join('');
+    return;
+  }
+  var trees = TREES.filter(function (t) {
+    if (t.type !== 'pitfall') return false;
+    if (curTab === 'ind' && t.cat !== 'industry') return false;
+    if (curTab === 'gen' && t.cat === 'industry') return false;
+    return hit(t.title + ' ' + (t.summary || ''));
+  });
+  cnt.textContent = kw() ? ('找到 ' + trees.length + ' 棵') : ('共 ' + trees.length + ' 棵防坑树');
+  if (!trees.length) { box.innerHTML = '<div class="empty">没找到，换个词试试</div>'; return; }
+  box.innerHTML = trees.map(function (t) {
+    return '<div class="item" data-id="' + t.id + '"><div class="t">🛡 ' + esc(t.title) + '</div><div class="s">' + esc(t.summary) + '</div></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.item'), function (el) {
+    el.onclick = function () { location.href = 'tree.html?id=' + encodeURIComponent(el.getAttribute('data-id')); };
+  });
+}
+
 document.getElementById('q').addEventListener('input', render);
-fetch('data/pian.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
-  DATA = j; render();
+
+Promise.all([
+  fetch('data/pian.json?v=' + Date.now()).then(function (r) { return r.json(); }),
+  fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
+]).then(function (arr) {
+  PIAN = arr[0]; TREES = arr[1].trees || [];
+  renderTabs(); render();
 }).catch(function (e) { document.getElementById('cnt').textContent = '加载失败：' + e; });
 </script>
 </body>
