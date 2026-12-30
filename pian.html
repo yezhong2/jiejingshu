@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>防坑全表 · 捷径树</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:70px}
+.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:14px 16px 22px;border-radius:0 0 22px 22px}
+.back{display:inline-block;color:#fff;text-decoration:none;font-size:14px;opacity:.95}
+.h{font-size:22px;font-weight:800;margin-top:6px}
+.s{font-size:13px;opacity:.92;margin-top:2px}
+.search{padding:14px 14px 4px}
+.search input{width:100%;border:0;border-radius:12px;padding:12px 14px;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);outline:0}
+.cnt{padding:6px 16px;font-size:12px;color:#8a9a90}
+.list{padding:0 14px}
+.card{background:#fff;border-radius:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05);overflow:hidden}
+.card summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;cursor:pointer}
+.card summary::-webkit-details-marker{display:none}
+.no{flex:none;min-width:30px;height:24px;border-radius:8px;background:#eafaf1;color:#0f9d58;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.nm{flex:1;font-size:15px;font-weight:700}
+.ar{color:#9bb0a4;font-size:12px;transition:transform .2s}
+.card[open] .ar{transform:rotate(180deg)}
+.bd{padding:0 14px 14px;border-top:1px solid #eef4f0}
+.bd p{margin-top:10px;font-size:13.5px;color:#33463b}
+.bd b{font-size:13px;color:#0f9d58}
+.bd p.yin b{color:#d9534f}
+.bd p.ok{background:#eafaf1;border-radius:10px;padding:10px}
+.nav{position:fixed;left:0;right:0;bottom:0;height:56px;background:#fff;display:flex;border-top:1px solid #e6eee9}
+.nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
+.nav a.on{color:#0f9d58;font-weight:800}
+.empty{padding:24px;text-align:center;color:#8a9a90}
+</style>
+</head>
+<body>
+<header class="hd">
+  <a class="back" href="index.html">← 返回</a>
+  <div class="h">🛡 防坑全表</div>
+  <div class="s">133 个职业的「阳谋 · 阴谋」与应对</div>
+</header>
+<div class="search"><input id="q" placeholder="搜职业 / 关键词（比如 开锁、月嫂、装修）"></div>
+<div class="cnt" id="cnt">加载中…</div>
+<div class="list" id="list"></div>
+<nav class="nav"><a href="index.html">首页</a><a class="on" href="pian.html">防坑全表</a></nav>
+<script>
+var DATA = [];
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function render() {
+  var q = (document.getElementById('q').value || '').trim().toLowerCase();
+  var list = DATA.filter(function (x) {
+    if (!q) return true;
+    return (x.name + ' ' + x.yang + ' ' + x.yin + ' ' + x.dui).toLowerCase().indexOf(q) >= 0;
+  });
+  document.getElementById('cnt').textContent = q ? ('找到 ' + list.length + ' / ' + DATA.length + ' 条') : ('共 ' + DATA.length + ' 条职业防坑');
+  var box = document.getElementById('list');
+  if (!list.length) { box.innerHTML = '<div class="empty">没找到，换个词试试</div>'; return; }
+  box.innerHTML = list.map(function (x) {
+    return '<details class="card">'
+      + '<summary><span class="no">' + x.n + '</span><span class="nm">' + esc(x.name) + '</span><span class="ar">▾</span></summary>'
+      + '<div class="bd">'
+      + '<p><b>🎭 阳谋（明着用规则 / 心理）</b><br>' + esc(x.yang) + '</p>'
+      + '<p class="yin"><b>🕳 阴谋（暗着骗）</b><br>' + esc(x.yin) + '</p>'
+      + '<p class="ok"><b>✅ 应对核心</b><br>' + esc(x.dui) + '</p>'
+      + '</div></details>';
+  }).join('');
+}
+document.getElementById('q').addEventListener('input', render);
+fetch('data/pian.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+  DATA = j; render();
+}).catch(function (e) { document.getElementById('cnt').textContent = '加载失败：' + e; });
+</script>
+</body>
+</html>
