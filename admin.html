@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>审核台 · 捷径树</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:40px}
+.hd{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:18px 16px 22px;border-radius:0 0 22px 22px}
+.h{font-size:22px;font-weight:800}
+.s{font-size:13px;opacity:.92;margin-top:2px}
+.search{display:flex;gap:8px;padding:12px 14px 2px}
+.search input{flex:1;border:0;border-radius:12px;padding:12px 14px;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);outline:0}
+.search button{border:0;border-radius:12px;background:#0f9d58;color:#fff;font-weight:700;padding:0 16px}
+.cnt{padding:8px 16px;font-size:12px;color:#8a9a90}
+.list{padding:0 14px}
+.card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.card .top{display:flex;gap:8px;align-items:center;font-size:12px;color:#8a9a90}
+.badge{border-radius:8px;padding:1px 8px;font-weight:700;font-size:11px}
+.b-pending{background:#fff4e0;color:#c77700}
+.b-ok{background:#eafaf1;color:#0f9d58}
+.b-del{background:#f2f2f2;color:#999}
+.card .tx{font-size:14px;color:#1f2d24;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.card .btns{display:flex;gap:8px;margin-top:10px}
+.card .btns button{flex:1;border:0;border-radius:10px;padding:9px;font-size:13px;font-weight:700}
+.ok-btn{background:#0f9d58;color:#fff}
+.del-btn{background:#fdecec;color:#d9534f}
+.rev-btn{background:#eef4f0;color:#5c6e63}
+.empty{padding:24px;text-align:center;color:#8a9a90}
+</style>
+</head>
+<body>
+<header class="hd">
+  <div class="h">🛠 捷径树审核台</div>
+  <div class="s">网友投稿：乱提交的点删除，好的点通过</div>
+</header>
+<div class="search">
+  <input id="key" type="password" placeholder="管理员密码">
+  <button id="go">进入</button>
+</div>
+<div class="cnt" id="cnt">还没进入</div>
+<div class="list" id="list"></div>
+<script>
+var FC = 'https://studio-proxy-fqnkglmqva.cn-hangzhou.fcapp.run';
+var KEY = localStorage.getItem('jjs_admin') || '';
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function call(p) {
+  return fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }).then(function (r) { return r.json(); });
+}
+function fmt(ts) {
+  var d = new Date(ts * 1000);
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+}
+var KIND = { note: '✏️ 补充', tree: '🌳 投稿树', pian: '🛡 投稿坑' };
+
+function statusBadge(st) {
+  if (st === 'pending') return '<span class="badge b-pending">待审</span>';
+  if (st === 'del') return '<span class="badge b-del">已删除</span>';
+  return '<span class="badge b-ok">已通过</span>';
+}
+
+function load() {
+  if (!KEY) { document.getElementById('cnt').textContent = '先输管理员密码'; return; }
+  document.getElementById('cnt').textContent = '加载中…';
+  call({ action: 'jjs_admin_list', admin: KEY }).then(function (j) {
+    if (!j.ok) { document.getElementById('cnt').textContent = '进不去：' + (j.error || '密码不对？'); return; }
+    var items = (j.items || []).slice().reverse();
+    var pend = items.filter(function (x) { return (x.st || 'ok') === 'pending'; }).length;
+    document.getElementById('cnt').textContent = '共 ' + items.length + ' 条，待审 ' + pend + ' 条';
+    var box = document.getElementById('list');
+    if (!items.length) { box.innerHTML = '<div class="empty">还没有投稿</div>'; return; }
+    box.innerHTML = items.map(function (x) {
+      var st = x.st || 'ok';
+      var btns = '';
+      if (st === 'pending') btns = '<button class="ok-btn" data-id="' + x.id + '" data-op="ok">✅ 通过</button><button class="del-btn" data-id="' + x.id + '" data-op="del">🗑 删除</button>';
+      else if (st === 'ok') btns = '<button class="del-btn" data-id="' + x.id + '" data-op="del">🗑 删除</button>';
+      else btns = '<button class="rev-btn" data-id="' + x.id + '" data-op="pending">↩ 恢复成待审</button>';
+      return '<div class="card">'
+        + '<div class="top">' + statusBadge(st) + ' <span>' + (KIND[x.kind] || esc(x.kind)) + '</span> <span>' + esc(x.nick || '匿名') + '</span> <span>' + fmt(x.ts || 0) + '</span>'
+        + (x.target ? ' <span>· ' + esc(x.target) + '</span>' : '') + '</div>'
+        + '<div class="tx">' + esc(x.text) + '</div>'
+        + '<div class="btns">' + btns + '</div></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-id]'), function (el) {
+      el.onclick = function () {
+        var id = el.getAttribute('data-id'), op = el.getAttribute('data-op');
+        el.disabled = true; el.textContent = '…';
+        call({ action: 'jjs_mod', admin: KEY, id: id, op: op }).then(function (r) {
+          if (r.ok) load(); else { alert('失败：' + (r.error || '?')); el.disabled = false; }
+        }).catch(function (e) { alert('网络失败：' + e); el.disabled = false; });
+      };
+    });
+  }).catch(function (e) { document.getElementById('cnt').textContent = '网络失败：' + e; });
+}
+
+document.getElementById('go').onclick = function () {
+  KEY = document.getElementById('key').value.trim();
+  localStorage.setItem('jjs_admin', KEY);
+  load();
+};
+document.getElementById('key').value = KEY;
+if (KEY) load();
+</script>
+</body>
+</html>
