@@ -44,6 +44,8 @@ h3{padding:16px 16px 6px;font-size:16px}
   <button id="go">搜一搜</button>
 </div>
 <div id="cats" class="cats"></div>
+<h3>🛡 防坑指南</h3>
+<div id="pit" class="list"></div>
 <h3 id="listTitle">🔥 热门路线</h3>
 <div id="list" class="list"></div>
 <div class="req" id="reqBox" hidden></div>
@@ -66,12 +68,13 @@ function renderCats() {
   });
   box.innerHTML = html;
   Array.prototype.forEach.call(box.querySelectorAll('.cat'), function (el) {
-    el.onclick = function () { curCat = el.getAttribute('data-c'); renderCats(); renderList(); };
+    el.onclick = function () { curCat = el.getAttribute('data-c'); renderCats(); renderList(); renderPit(); };
   });
 }
 
 function renderList() {
   var list = DATA.trees.filter(function (t) {
+    if (t.type === 'pitfall') return false;
     if (curCat && t.cat !== curCat) return false;
     if (curQ) {
       var s = (t.title + ' ' + (t.summary || '') + ' ' + (t.tags || []).join(' ')).toLowerCase();
@@ -103,11 +106,31 @@ function renderList() {
   } else rb.hidden = true;
 }
 
-document.getElementById('go').onclick = function () { curQ = document.getElementById('q').value.trim(); curCat = ''; renderCats(); renderList(); };
+function renderPit() {
+  var box = document.getElementById('pit');
+  var list = DATA.trees.filter(function (t) {
+    if (t.type !== 'pitfall') return false;
+    if (curCat && t.cat !== curCat) return false;
+    if (curQ) {
+      var s = (t.title + ' ' + (t.summary || '')).toLowerCase();
+      return s.indexOf(curQ.toLowerCase()) >= 0;
+    }
+    return true;
+  });
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = list.map(function (t) {
+    return '<div class="item" data-id="' + t.id + '">'
+      + '<div class="t">🛡 ' + esc(t.title) + '</div>'
+      + '<div class="s">' + esc(t.summary) + '</div></div>';
+  }).join('');
+  Array.prototype.forEach.call(box.querySelectorAll('.item'), function (el) { el.onclick = function () { go(el.getAttribute('data-id')); }; });
+}
+
+document.getElementById('go').onclick = function () { curQ = document.getElementById('q').value.trim(); curCat = ''; renderCats(); renderList(); renderPit(); };
 document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
 
 fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (j) {
-  DATA = j; renderCats(); renderList();
+  DATA = j; renderCats(); renderList(); renderPit();
 }).catch(function (e) {
   document.getElementById('list').innerHTML = '<div class="empty">加载失败：' + esc(e) + '</div>';
 });
