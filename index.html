@@ -58,6 +58,8 @@ h3{padding:16px 16px 6px;font-size:16px}
 <h3 id="listTitle">🔥 热门路线</h3>
 <div id="list" class="list"></div>
 <div class="req" id="reqBox" hidden></div>
+<h3>🙋 网友投稿</h3>
+<div id="ugc" class="list"></div>
 <div style="padding:4px 14px 14px"><button class="btn-note" id="addTree" style="width:100%">➕ 我要投稿一棵树（我会的方法/经验）</button></div>
 <div class="modal" id="modal">
   <div class="box">
@@ -159,6 +161,21 @@ document.getElementById('mOk').onclick = function () {
       else alert('提交失败：' + (j.error || '未知错误'));
     }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
 };
+
+function loadUgc() {
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var arr = (j.items || []).filter(function (x) { return x.kind === 'tree'; }).slice().reverse();
+      var box = document.getElementById('ugc');
+      if (!arr.length) { box.innerHTML = '<div class="empty">还没有人投稿，第一个来～</div>'; return; }
+      box.innerHTML = arr.map(function (x) {
+        return '<div class="item" style="cursor:default"><div class="s" style="font-size:14px;color:#1f2d24;white-space:pre-wrap">' + esc(x.text) + '</div>'
+          + '<div class="m"><span>—— ' + esc(x.nick || '匿名') + '</span></div></div>';
+      }).join('');
+    }).catch(function () {});
+}
+loadUgc();
 </script>
 </body>
 </html>
