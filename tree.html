@@ -73,6 +73,9 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 <div class="modal" id="modal">
   <div class="box">
     <h3>✏️ 补充 / 纠错</h3>
+    <select id="mField" style="display:none;width:100%;border:1px solid #d8e4dc;border-radius:10px;padding:9px;font-size:14px;margin-top:8px">
+      <option value="how">怎么做</option><option value="title">标题</option><option value="pitfall">别踩坑</option><option value="proof">做完的样子</option>
+    </select>
     <textarea id="mText" placeholder="你知道的坑、更好的做法、链接……都可以写"></textarea>
     <input id="mNick" placeholder="昵称（可不填）">
     <div class="row"><button class="b-cancel" id="mCancel">取消</button><button class="b-ok" id="mOk">提交</button></div>
@@ -87,7 +90,21 @@ var id = new URLSearchParams(location.search).get('id') || '';
 var prog = ls('jjs_prog', {});
 if (!prog[id]) prog[id] = { steps: {} };
 
-fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (data) {
+Promise.all([
+  fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }),
+  fetch('https://studio-proxy-fqnkglmqva.cn-hangzhou.fcapp.run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) }).then(function (r) { return r.json(); }).catch(function () { return { items: [], edits: {} }; })
+]).then(function (arr) {
+  var data = arr[0], EJ = arr[1] || {}, EDITS = EJ.edits || {};
+  NOTES = (EJ.items || []).filter(function (x) { return x.target === id; });
+  data.trees.forEach(function (tt) {
+    (tt.stages || []).forEach(function (st2) {
+      (st2.steps || []).forEach(function (s2) {
+        ['title', 'how', 'pitfall', 'proof'].forEach(function (f2) { var k2 = 'tree:' + s2.id + ':' + f2; if (EDITS[k2]) s2[f2] = EDITS[k2]; });
+      });
+    });
+  });
+  return data;
+}).then(function (data) {
   var t = data.trees.filter(function (x) { return x.id === id; })[0];
   if (!t) { document.body.innerHTML = '<div class="empty">没找到这棵树 <a href="index.html">回首页</a></div>'; return; }
   document.title = t.title + ' · 捷径树';
@@ -101,6 +118,7 @@ fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
     html += '<div class="stage"><h3>' + esc(st.title) + '</h3>';
     st.steps.forEach(function (s) {
       allSteps.push(s.id);
+      STEPMAP[s.id] = s;
       var on = !!prog[id].steps[s.id];
       html += '<div class="step' + (on ? ' done' : '') + '" data-sid="' + s.id + '">'
         + '<div class="row"><div class="chk' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</div>'
@@ -111,6 +129,7 @@ fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
         + (s.how ? '<p><span class="lab">怎么做：</span>' + esc(s.how) + '</p>' : '')
         + (s.pitfall ? '<p><span class="lab">别踩坑：</span>' + esc(s.pitfall) + '</p>' : '')
         + (s.proof ? '<p><span class="lab">做完的样子：</span>' + esc(s.proof) + '</p>' : '')
+        + '<div class="more" data-edit="' + s.id + '" style="color:#d9534f">✏️ 我要改这一步</div>'
         + '</div></div>';
     });
     html += '</div>';
@@ -140,6 +159,8 @@ fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
       d.style.display = show ? 'block' : 'none';
       this.textContent = show ? '收起 ▴' : '看看怎么做 ▾';
     };
+    var edEl = el.querySelector('[data-edit]');
+    if (edEl) edEl.onclick = function () { openEdit(this.getAttribute('data-edit')); };
   });
 }).catch(function (e) { document.getElementById('title').textContent = '加载失败'; document.getElementById('summary').textContent = e; });
 
@@ -162,19 +183,50 @@ function renderNotes() {
     return '<div class="n">' + esc(n.text) + '<div class="by">—— ' + esc(n.nick || '匿名') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</div></div>';
   }).join('');
 }
-document.getElementById('addNote').onclick = function () { document.getElementById('modal').classList.add('on'); };
+var editStep = '', STEPMAP = {};
+function openEdit(sid) {
+  editStep = sid;
+  var mf = document.getElementById('mField');
+  mf.style.display = 'block'; mf.value = 'how';
+  var s = STEPMAP[sid] || {};
+  document.getElementById('mText').value = s['how'] || '';
+  document.getElementById('modal').classList.add('on');
+}
+document.getElementById('mField').onchange = function () {
+  var s = STEPMAP[editStep] || {};
+  document.getElementById('mText').value = s[this.value] || '';
+};
+document.getElementById('addNote').onclick = function () {
+  editStep = '';
+  document.getElementById('mField').style.display = 'none';
+  document.getElementById('mText').value = '';
+  document.getElementById('modal').classList.add('on');
+};
 document.getElementById('mCancel').onclick = function () { document.getElementById('modal').classList.remove('on'); };
 document.getElementById('mOk').onclick = function () {
   var text = document.getElementById('mText').value.trim();
   if (!text) { alert('先写点内容吧'); return; }
   var nick = document.getElementById('mNick').value.trim();
+  var isEdit = !!editStep;
+  var fld = isEdit ? document.getElementById('mField').value : '';
+  var oldVal = isEdit ? ((STEPMAP[editStep] || {})[fld] || '') : '';
+  var payload = isEdit
+    ? { action: 'jjs_submit', kind: 'edit', target: 'tree:' + editStep + ':' + fld, text: text, old: oldVal, nick: nick }
+    : { action: 'jjs_submit', kind: 'note', target: id, text: text, nick: nick };
   this.disabled = true; this.textContent = '提交中…';
   var self = this;
-  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_submit', kind: 'note', target: id, text: text, nick: nick }) })
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       self.disabled = false; self.textContent = '提交';
       if (j.ok) {
+        if (isEdit) {
+          document.getElementById('modal').classList.remove('on');
+          if (j.st === 'ok') { alert('✅ AI 采纳了你的修改，页面马上刷新'); location.reload(); }
+          else if (j.st === 'del') alert('这条修改被 AI 拦下了（更差 / 乱改 / 广告）');
+          else alert('已提交，等待审核');
+          return;
+        }
         document.getElementById('mText').value = '';
         document.getElementById('modal').classList.remove('on');
         alert(j.st === 'ok' ? '已通过 AI 审核，已经显示出来啦！' : (j.st === 'del' ? '这条被 AI 审核拦下了（疑似广告 / 灌水 / 不合规）' : '已提交，等待审核'));
