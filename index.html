@@ -32,6 +32,17 @@ h3{padding:16px 16px 6px;font-size:16px}
 .nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
 .nav a.on{color:#0f9d58;font-weight:800}
 .empty{padding:24px;text-align:center;color:#8a9a90;font-size:14px}
+.btn-note{margin-top:6px;border:0;border-radius:12px;background:#eafaf1;color:#0f9d58;font-size:14px;font-weight:700;padding:11px 12px}
+.modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99;padding:18px}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px}
+.box h3{font-size:15px;margin-bottom:2px}
+.box textarea{width:100%;height:110px;border:1px solid #d8e4dc;border-radius:10px;padding:10px;font-size:14px;margin-top:10px;outline:0;font-family:inherit}
+.box input{width:100%;border:1px solid #d8e4dc;border-radius:10px;padding:9px 10px;font-size:14px;margin-top:8px;outline:0}
+.box .row{display:flex;gap:8px;margin-top:12px}
+.box .row button{flex:1;border:0;border-radius:10px;padding:11px;font-size:14px;font-weight:700}
+.b-ok{background:#0f9d58;color:#fff}
+.b-cancel{background:#eef4f0;color:#5c6e63}
 </style>
 </head>
 <body>
@@ -47,6 +58,15 @@ h3{padding:16px 16px 6px;font-size:16px}
 <h3 id="listTitle">🔥 热门路线</h3>
 <div id="list" class="list"></div>
 <div class="req" id="reqBox" hidden></div>
+<div style="padding:4px 14px 14px"><button class="btn-note" id="addTree" style="width:100%">➕ 我要投稿一棵树（我会的方法/经验）</button></div>
+<div class="modal" id="modal">
+  <div class="box">
+    <h3>➕ 投稿一棵树</h3>
+    <textarea id="mText" placeholder="写清：想解决什么问题 → 分几步 → 每步怎么做 / 注意什么"></textarea>
+    <input id="mNick" placeholder="昵称（可不填）">
+    <div class="row"><button class="b-cancel" id="mCancel">取消</button><button class="b-ok" id="mOk">提交</button></div>
+  </div>
+</div>
 <nav class="nav"><a class="on" href="index.html">首页</a><a href="pian.html">防坑</a><a href="me.html">我的</a></nav>
 <script>
 var DATA = null, curCat = '', curQ = '';
@@ -120,6 +140,25 @@ fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
 }).catch(function (e) {
   document.getElementById('list').innerHTML = '<div class="empty">加载失败：' + esc(e) + '</div>';
 });
+
+// ---------- 投稿一棵树（UGC：云函数 studio-proxy jjs_submit） ----------
+var FC = 'https://studio-proxy-fqnkglmqva.cn-hangzhou.fcapp.run';
+document.getElementById('addTree').onclick = function () { document.getElementById('modal').classList.add('on'); };
+document.getElementById('mCancel').onclick = function () { document.getElementById('modal').classList.remove('on'); };
+document.getElementById('mOk').onclick = function () {
+  var text = document.getElementById('mText').value.trim();
+  if (!text) { alert('先写点内容吧'); return; }
+  var nick = document.getElementById('mNick').value.trim();
+  this.disabled = true; this.textContent = '提交中…';
+  var self = this;
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_submit', kind: 'tree', target: '', text: text, nick: nick }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      self.disabled = false; self.textContent = '提交';
+      if (j.ok) { document.getElementById('mText').value = ''; document.getElementById('modal').classList.remove('on'); alert('已提交，谢谢！我们审核后就会上架～'); }
+      else alert('提交失败：' + (j.error || '未知错误'));
+    }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
+};
 </script>
 </body>
 </html>
