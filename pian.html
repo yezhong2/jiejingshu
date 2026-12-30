@@ -168,10 +168,7 @@ document.getElementById('mOk').onclick = function () {
       self.disabled = false; self.textContent = '提交';
       if (j.ok) {
         document.getElementById('modal').classList.remove('on');
-        alert('已提交，谢谢！');
-        if (kind === 'note') UGC.push({ target: noteTarget, text: text, nick: nick || '匿名', ts: Math.floor(Date.now() / 1000) });
-        else UGC.push({ kind: 'pian', text: text, nick: nick || '匿名', ts: Math.floor(Date.now() / 1000) });
-        render();
+        alert('已提交，审核通过后会显示，谢谢！');
       } else alert('提交失败：' + (j.error || '未知错误'));
     }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
 };
