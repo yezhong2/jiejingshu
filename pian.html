@@ -41,6 +41,8 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 .pn{margin-top:8px}
 .pn .n{font-size:13px;color:#33463b;background:#f6faf7;border-radius:10px;padding:9px 10px;margin-top:6px}
 .pn .by{font-size:11px;color:#8a9a90;margin-top:3px}
+.bd .n{font-size:13px;color:#33463b;background:#f6faf7;border-radius:10px;padding:9px 10px;margin-top:6px;white-space:pre-wrap}
+.bd .by{font-size:11px;color:#8a9a90;margin-top:3px}
 .modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99;padding:18px}
 .modal.on{display:flex}
 .box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px}
@@ -96,7 +98,7 @@ function render() {
     var list = PIAN.filter(function (x) { return hit(x.name + ' ' + x.yang + ' ' + x.yin + ' ' + x.dui); });
     cnt.textContent = kw() ? ('找到 ' + list.length + ' / ' + PIAN.length + ' 条') : ('共 ' + PIAN.length + ' 条职业防坑');
     if (!list.length) { box.innerHTML = '<div class="empty">没找到，换个词试试</div>'; return; }
-    box.innerHTML = list.map(function (x) {
+    var cardsHtml = list.map(function (x) {
       return '<details class="card">'
         + '<summary><span class="no">' + x.n + '</span><span class="nm">' + esc(x.name) + '</span><span class="ar">▾</span></summary>'
         + '<div class="bd">'
@@ -107,6 +109,13 @@ function render() {
         + '<button class="btn-note" data-t="pian:' + x.n + '">✏️ 补充这条</button>'
         + '<div class="pn">' + notesHtml('pian:' + x.n) + '</div></details>';
     }).join('');
+    var sub = UGC.filter(function (x) { return x.kind === 'pian' && hit(x.text); }).slice().reverse();
+    if (sub.length) {
+      cardsHtml = '<div class="card"><div class="bd" style="border-top:0"><b style="color:#0f9d58">🙋 网友投稿的新坑</b>'
+        + sub.map(function (x) { return '<div class="n">' + esc(x.text) + '<div class="by">—— ' + esc(x.nick || '匿名') + '</div></div>'; }).join('')
+        + '</div></div>' + cardsHtml;
+    }
+    box.innerHTML = cardsHtml;
     Array.prototype.forEach.call(box.querySelectorAll('.btn-note[data-t]'), function (el) {
       el.onclick = function () { openNote(el.getAttribute('data-t'), '✏️ 补充这条防坑'); };
     });
@@ -161,6 +170,7 @@ document.getElementById('mOk').onclick = function () {
         document.getElementById('modal').classList.remove('on');
         alert('已提交，谢谢！');
         if (kind === 'note') UGC.push({ target: noteTarget, text: text, nick: nick || '匿名', ts: Math.floor(Date.now() / 1000) });
+        else UGC.push({ kind: 'pian', text: text, nick: nick || '匿名', ts: Math.floor(Date.now() / 1000) });
         render();
       } else alert('提交失败：' + (j.error || '未知错误'));
     }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
