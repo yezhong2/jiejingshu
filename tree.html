@@ -59,7 +59,7 @@ var id = new URLSearchParams(location.search).get('id') || '';
 var prog = ls('jjs_prog', {});
 if (!prog[id]) prog[id] = { steps: {} };
 
-fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (data) {
+fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (data) {
   var t = data.trees.filter(function (x) { return x.id === id; })[0];
   if (!t) { document.body.innerHTML = '<div class="empty">没找到这棵树 <a href="index.html">回首页</a></div>'; return; }
   document.title = t.title + ' · 捷径树';
