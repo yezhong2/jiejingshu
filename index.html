@@ -129,7 +129,7 @@ function renderPit() {
 document.getElementById('go').onclick = function () { curQ = document.getElementById('q').value.trim(); curCat = ''; renderCats(); renderList(); renderPit(); };
 document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
 
-fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (j) {
+fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
   DATA = j; renderCats(); renderList(); renderPit();
 }).catch(function (e) {
   document.getElementById('list').innerHTML = '<div class="empty">加载失败：' + esc(e) + '</div>';
