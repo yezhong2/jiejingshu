@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>捷径树</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f7f3;color:#1f2d24;padding-bottom:40px}
+.top{background:linear-gradient(135deg,#0f9d58,#34c07a);color:#fff;padding:14px 16px 22px;border-radius:0 0 22px 22px}
+.back{display:inline-block;color:#fff;text-decoration:none;font-size:14px;opacity:.95}
+.tit{font-size:22px;font-weight:800;margin-top:8px}
+.smy{font-size:13px;opacity:.92;margin-top:4px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:12px}
+.meta span{background:rgba(255,255,255,.22);border-radius:10px;padding:3px 10px}
+.prog{margin:14px 14px 0;background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.pbar{height:10px;background:#e6eee9;border-radius:6px;overflow:hidden;margin-top:8px}
+.pbar i{display:block;height:100%;background:linear-gradient(90deg,#0f9d58,#5bd18a);width:0;transition:width .3s}
+.stage{margin:16px 14px 0}
+.stage h3{font-size:15px;color:#0f9d58;padding:4px 2px}
+.step{background:#fff;border-radius:14px;padding:12px 12px 10px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.step .row{display:flex;gap:10px;align-items:flex-start}
+.chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #b9cbc0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;margin-top:1px;cursor:pointer}
+.chk.on{background:#0f9d58;border-color:#0f9d58}
+.step .st{font-size:15px;font-weight:600;flex:1}
+.step.done .st{color:#8a9a90;text-decoration:line-through}
+.step .info{font-size:13px;color:#5c6e63;margin:6px 0 0 34px}
+.step .kv{font-size:12px;color:#8a9a90;margin-top:6px;margin-left:34px;display:flex;gap:8px;flex-wrap:wrap}
+.kv b{color:#0f9d58;font-weight:600}
+.det{margin:8px 0 0 34px;font-size:13px;color:#41544a;display:none}
+.det p{margin-top:4px}
+.det .lab{color:#8a9a90}
+.more{display:inline-block;margin:8px 0 0 34px;font-size:12px;color:#0f9d58;cursor:pointer}
+.empty{padding:30px;text-align:center;color:#8a9a90}
+.nav{margin:18px 14px 0;display:flex;gap:10px}
+.nav a{flex:1;text-align:center;background:#fff;border-radius:12px;padding:12px;text-decoration:none;color:#0f9d58;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="back" href="index.html">← 返回</a>
+  <div class="tit" id="title">加载中…</div>
+  <div class="smy" id="summary"></div>
+  <div class="meta" id="meta"></div>
+</div>
+<div class="prog">
+  <div style="display:flex;justify-content:space-between;font-size:13px">
+    <span>我的进度</span><span id="ptext">0 / 0</span>
+  </div>
+  <div class="pbar"><i id="pbar"></i></div>
+</div>
+<div id="body"></div>
+<div class="nav"><a href="index.html">🌳 看别的树</a><a href="me.html">👣 我的进度</a></div>
+<script>
+function ls(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function sv(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+var id = new URLSearchParams(location.search).get('id') || '';
+var prog = ls('jjs_prog', {});
+if (!prog[id]) prog[id] = { steps: {} };
+
+fetch('data/trees.json').then(function (r) { return r.json(); }).then(function (data) {
+  var t = data.trees.filter(function (x) { return x.id === id; })[0];
+  if (!t) { document.body.innerHTML = '<div class="empty">没找到这棵树 <a href="index.html">回首页</a></div>'; return; }
+  document.title = t.title + ' · 捷径树';
+  document.getElementById('title').textContent = t.title;
+  document.getElementById('summary').textContent = t.summary || '';
+  document.getElementById('meta').innerHTML = '<span>' + (t.days ? t.days + ' 天' : '随时') + '</span><span>' + esc(t.cost || '') + '</span><span>难度 ' + '★'.repeat(t.difficulty || 1) + '</span><span>' + esc(t.source || '') + '</span>';
+
+  var allSteps = [];
+  var html = '';
+  t.stages.forEach(function (st) {
+    html += '<div class="stage"><h3>' + esc(st.title) + '</h3>';
+    st.steps.forEach(function (s) {
+      allSteps.push(s.id);
+      var on = !!prog[id].steps[s.id];
+      html += '<div class="step' + (on ? ' done' : '') + '" data-sid="' + s.id + '">'
+        + '<div class="row"><div class="chk' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</div>'
+        + '<div class="st">' + esc(s.title) + '</div></div>'
+        + '<div class="kv"><span>⏱ <b>' + (s.min || 10) + ' 分钟</b></span>' + (s.cost ? '<span>💰 ' + esc(s.cost) + '</span>' : '') + '</div>'
+        + '<div class="more">看看怎么做 ▾</div>'
+        + '<div class="det">'
+        + (s.how ? '<p><span class="lab">怎么做：</span>' + esc(s.how) + '</p>' : '')
+        + (s.pitfall ? '<p><span class="lab">别踩坑：</span>' + esc(s.pitfall) + '</p>' : '')
+        + (s.proof ? '<p><span class="lab">做完的样子：</span>' + esc(s.proof) + '</p>' : '')
+        + '</div></div>';
+    });
+    html += '</div>';
+  });
+  document.getElementById('body').innerHTML = html;
+
+  function refresh() {
+    var done = allSteps.filter(function (x) { return prog[id].steps[x]; }).length;
+    document.getElementById('ptext').textContent = done + ' / ' + allSteps.length;
+    document.getElementById('pbar').style.width = (allSteps.length ? Math.round(done * 100 / allSteps.length) : 0) + '%';
+  }
+  refresh();
+
+  Array.prototype.forEach.call(document.querySelectorAll('.step'), function (el) {
+    var sid = el.getAttribute('data-sid');
+    el.querySelector('.chk').onclick = function () {
+      if (prog[id].steps[sid]) delete prog[id].steps[sid]; else prog[id].steps[sid] = Date.now();
+      sv('jjs_prog', prog);
+      el.classList.toggle('done');
+      var c = el.querySelector('.chk'); var on = !!prog[id].steps[sid];
+      c.classList.toggle('on', on); c.textContent = on ? '✓' : '';
+      refresh();
+    };
+    el.querySelector('.more').onclick = function () {
+      var d = el.querySelector('.det');
+      var show = d.style.display !== 'block';
+      d.style.display = show ? 'block' : 'none';
+      this.textContent = show ? '收起 ▴' : '看看怎么做 ▾';
+    };
+  });
+}).catch(function (e) { document.getElementById('title').textContent = '加载失败'; document.getElementById('summary').textContent = e; });
+</script>
+</body>
+</html>
