@@ -37,6 +37,20 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
 .nav{position:fixed;left:0;right:0;bottom:0;height:56px;background:#fff;display:flex;border-top:1px solid #e6eee9}
 .nav a{flex:1;display:flex;align-items:center;justify-content:center;font-size:15px;color:#5c6e63;text-decoration:none}
 .nav a.on{color:#0f9d58;font-weight:800}
+.btn-note{margin-top:10px;border:0;border-radius:10px;background:#eafaf1;color:#0f9d58;font-size:13px;font-weight:700;padding:9px 12px}
+.pn{margin-top:8px}
+.pn .n{font-size:13px;color:#33463b;background:#f6faf7;border-radius:10px;padding:9px 10px;margin-top:6px}
+.pn .by{font-size:11px;color:#8a9a90;margin-top:3px}
+.modal{position:fixed;left:0;right:0;top:0;bottom:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:99;padding:18px}
+.modal.on{display:flex}
+.box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px}
+.box h3{font-size:15px;margin-bottom:2px}
+.box textarea{width:100%;height:110px;border:1px solid #d8e4dc;border-radius:10px;padding:10px;font-size:14px;margin-top:10px;outline:0;font-family:inherit}
+.box input{width:100%;border:1px solid #d8e4dc;border-radius:10px;padding:9px 10px;font-size:14px;margin-top:8px;outline:0}
+.box .row{display:flex;gap:8px;margin-top:12px}
+.box .row button{flex:1;border:0;border-radius:10px;padding:11px;font-size:14px;font-weight:700}
+.b-ok{background:#0f9d58;color:#fff}
+.b-cancel{background:#eef4f0;color:#5c6e63}
 </style>
 </head>
 <body>
@@ -50,11 +64,21 @@ body{font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;bac
   <div class="tab" data-t="gen">通用防坑<small>10 棵树</small></div>
 </div>
 <div class="search"><input id="q" placeholder="搜职业 / 关键词（比如 开锁、月嫂、装修）"></div>
+<div style="padding:10px 14px 0"><button class="btn-note" id="addPian" style="width:100%">➕ 投稿一个新坑（我知道的防坑）</button></div>
 <div class="cnt" id="cnt">加载中…</div>
 <div class="list" id="list"></div>
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="mTitle">✏️ 补充</h3>
+    <textarea id="mText" placeholder="你知道的坑、怎么避、亲身经历……都可以写"></textarea>
+    <input id="mNick" placeholder="昵称（可不填）">
+    <div class="row"><button class="b-cancel" id="mCancel">取消</button><button class="b-ok" id="mOk">提交</button></div>
+  </div>
+</div>
 <nav class="nav"><a href="index.html">首页</a><a class="on" href="pian.html">防坑</a><a href="me.html">我的</a></nav>
 <script>
-var PIAN = [], TREES = [], curTab = 'all';
+var PIAN = [], TREES = [], UGC = [], curTab = 'all';
+var FC = 'https://studio-proxy-fqnkglmqva.cn-hangzhou.fcapp.run', noteTarget = '';
 function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function kw() { return (document.getElementById('q').value || '').trim(); }
 function hit(s) { var q = kw().toLowerCase(); return !q || String(s).toLowerCase().indexOf(q) >= 0; }
@@ -79,8 +103,13 @@ function render() {
         + '<p><b>🎭 阳谋（明着用规则 / 心理）</b><br>' + esc(x.yang) + '</p>'
         + '<p class="yin"><b>🕳 阴谋（暗着骗）</b><br>' + esc(x.yin) + '</p>'
         + '<p class="ok"><b>✅ 应对核心</b><br>' + esc(x.dui) + '</p>'
-        + '</div></details>';
+        + '</div>'
+        + '<button class="btn-note" data-t="pian:' + x.n + '">✏️ 补充这条</button>'
+        + '<div class="pn">' + notesHtml('pian:' + x.n) + '</div></details>';
     }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.btn-note[data-t]'), function (el) {
+      el.onclick = function () { openNote(el.getAttribute('data-t'), '✏️ 补充这条防坑'); };
+    });
     return;
   }
   var trees = TREES.filter(function (t) {
@@ -101,11 +130,48 @@ function render() {
 
 document.getElementById('q').addEventListener('input', render);
 
+function notesHtml(target) {
+  var list = UGC.filter(function (x) { return x.target === target; });
+  if (!list.length) return '';
+  return list.slice().reverse().map(function (n) {
+    var d = new Date(n.ts * 1000);
+    return '<div class="n">' + esc(n.text) + '<div class="by">—— ' + esc(n.nick || '匿名') + ' · ' + (d.getMonth() + 1) + '/' + d.getDate() + '</div></div>';
+  }).join('');
+}
+function openNote(target, title) {
+  noteTarget = target;
+  document.getElementById('mTitle').textContent = title || '✏️ 补充';
+  document.getElementById('mText').value = '';
+  document.getElementById('modal').classList.add('on');
+}
+document.getElementById('addPian').onclick = function () { openNote('pian-new', '➕ 投稿一个新坑'); };
+document.getElementById('mCancel').onclick = function () { document.getElementById('modal').classList.remove('on'); };
+document.getElementById('mOk').onclick = function () {
+  var text = document.getElementById('mText').value.trim();
+  if (!text) { alert('先写点内容吧'); return; }
+  var nick = document.getElementById('mNick').value.trim();
+  var kind = noteTarget === 'pian-new' ? 'pian' : 'note';
+  this.disabled = true; this.textContent = '提交中…';
+  var self = this;
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_submit', kind: kind, target: noteTarget === 'pian-new' ? '' : noteTarget, text: text, nick: nick }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      self.disabled = false; self.textContent = '提交';
+      if (j.ok) {
+        document.getElementById('modal').classList.remove('on');
+        alert('已提交，谢谢！');
+        if (kind === 'note') UGC.push({ target: noteTarget, text: text, nick: nick || '匿名', ts: Math.floor(Date.now() / 1000) });
+        render();
+      } else alert('提交失败：' + (j.error || '未知错误'));
+    }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
+};
+
 Promise.all([
   fetch('data/pian.json?v=' + Date.now()).then(function (r) { return r.json(); }),
-  fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); })
+  fetch('data/trees.json?v=' + Date.now()).then(function (r) { return r.json(); }),
+  fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_pull' }) }).then(function (r) { return r.json(); }).catch(function () { return { items: [] }; })
 ]).then(function (arr) {
-  PIAN = arr[0]; TREES = arr[1].trees || [];
+  PIAN = arr[0]; TREES = arr[1].trees || []; UGC = (arr[2] && arr[2].items) || [];
   renderTabs(); render();
 }).catch(function (e) { document.getElementById('cnt').textContent = '加载失败：' + e; });
 </script>
