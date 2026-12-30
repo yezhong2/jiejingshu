@@ -174,11 +174,18 @@ document.getElementById('mOk').onclick = function () {
     .then(function (r) { return r.json(); })
     .then(function (j) {
       self.disabled = false; self.textContent = '提交';
-      if (j.ok) { document.getElementById('mText').value = ''; document.getElementById('modal').classList.remove('on'); alert('已提交，审核通过后会显示，谢谢补充！'); }
+      if (j.ok) {
+        document.getElementById('mText').value = '';
+        document.getElementById('modal').classList.remove('on');
+        alert(j.st === 'ok' ? '已通过 AI 审核，已经显示出来啦！' : (j.st === 'del' ? '这条被 AI 审核拦下了（疑似广告 / 灌水 / 不合规）' : '已提交，等待审核'));
+        loadNotes();
+      }
       else alert('提交失败：' + (j.error || '未知错误'));
     }).catch(function (e) { self.disabled = false; self.textContent = '提交'; alert('网络失败：' + e); });
 };
 loadNotes();
+// 每次打开页面顺便让 AI 抽查一遍（5 分钟节流，服务端控）
+fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_ai_sweep' }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.changed) loadNotes(); }).catch(function () {});
 </script>
 </body>
 </html>
