@@ -45,14 +45,28 @@
 
   var panel = document.createElement('div');
   panel.id = 'jjsAiPanel';
-  panel.innerHTML = '<div class="jaiHd"><span>🤖 跟 AI 聊：想加什么 / 想改什么</span><b id="jaiClose">✕</b></div>'
+  panel.innerHTML = '<div class="jaiHd"><span>🤖 跟 AI 聊：想加什么 / 想改什么</span><b id="jaiClear">🗑</b><b id="jaiClose">✕</b></div>'
     + '<div id="jaiMsgs"><div class="jaiTip">直接说你的想法，AI 会跟你讨论；聊清楚后它会整理成一份可提交的内容 🌳</div></div>'
     + '<div class="jaiIn"><input id="jaiInput" placeholder="比如：我想加一棵学做菜的树"><button id="jaiSend">发送</button></div>';
   document.body.appendChild(panel);
 
   var msgsBox = document.getElementById('jaiMsgs');
   var input = document.getElementById('jaiInput');
+  var HKEY = 'jjs_ai_hist';
   var hist = [];
+  try {
+    var saved = JSON.parse(localStorage.getItem(HKEY) || '[]');
+    if (Array.isArray(saved)) {
+      saved.forEach(function (m) {
+        if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content) {
+          hist.push({ role: m.role, content: m.content });
+        }
+      });
+    }
+  } catch (e) {}
+  function saveHist() {
+    try { localStorage.setItem(HKEY, JSON.stringify(hist.slice(-40))); } catch (e) {}
+  }
   var busy = false;
   var opened = false;
 
@@ -131,17 +145,20 @@
     if (!txt) return;
     input.value = '';
     hist.push({ role: 'user', content: txt });
+    if (hist.length > 60) hist = hist.slice(-40);
+    saveHist();
     addBubble('user', txt);
     busy = true;
     var wait = addBubble('ai', 'AI 正在想…');
     fetch(FC, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'jjs_chat', uid: uid, msgs: hist.slice(-14), ctx: ctx() })
+      body: JSON.stringify({ action: 'jjs_chat', uid: uid, msgs: hist.slice(-20), ctx: ctx() })
     }).then(function (r) { return r.json(); }).then(function (j) {
       busy = false;
       wait.remove();
-      if (!j.ok) { addBubble('ai', '出错了：' + (j.error || '未知错误')); return; }
+      if (!j.ok) { saveHist(); addBubble('ai', '出错了：' + (j.error || '未知错误')); return; }
       hist.push({ role: 'assistant', content: j.reply || '' });
+      saveHist();
       addBubble('ai', j.reply || '（AI 没说话）');
       if (j.proposal) addProposal(j.proposal);
     }).catch(function (e) {
@@ -155,11 +172,25 @@
     panel.classList.add('on');
     if (!opened) {
       opened = true;
-      addBubble('ai', '你好！想加什么、想改什么，跟我说说～ 聊清楚后我帮你整理成一份内容，AI 审核过就上架。');
+      if (hist.length) {
+        var tip = document.createElement('div');
+        tip.className = 'jaiTip';
+        tip.textContent = '接着上次聊（已存 ' + hist.length + ' 条记录，更早的已收起）';
+        msgsBox.appendChild(tip);
+        hist.slice(-12).forEach(function (m) { addBubble(m.role === 'user' ? 'user' : 'ai', m.content); });
+      } else {
+        addBubble('ai', '你好！想加什么、想改什么，跟我说说～ 聊清楚后我帮你整理成一份内容，AI 审核过就上架。');
+      }
     }
     setTimeout(function () { input.focus(); }, 100);
   };
   document.getElementById('jaiClose').onclick = function () { panel.classList.remove('on'); };
+  document.getElementById('jaiClear').onclick = function () {
+    if (!confirm('清空跟 AI 的聊天记录？')) return;
+    hist = [];
+    saveHist();
+    msgsBox.innerHTML = '<div class="jaiTip">记录已清空，重新聊吧～</div>';
+  };
   document.getElementById('jaiSend').onclick = send;
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
 })();
