@@ -227,5 +227,6 @@ Promise.all([
   fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_ai_sweep' }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.changed) reloadUgc(); }).catch(function () {});
 }).catch(function (e) { document.getElementById('cnt').textContent = '加载失败：' + e; });
 </script>
+<script src="chat.js"></script>
 </body>
 </html>
