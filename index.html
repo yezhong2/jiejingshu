@@ -179,5 +179,6 @@ loadUgc();
 // 每次打开页面顺便让 AI 抽查一遍（5 分钟节流，服务端控）
 fetch(FC, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jjs_ai_sweep' }) }).then(function (r) { return r.json(); }).then(function (j) { if (j.changed) loadUgc(); }).catch(function () {});
 </script>
+<script src="chat.js"></script>
 </body>
 </html>
