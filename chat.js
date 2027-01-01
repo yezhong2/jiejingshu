@@ -32,7 +32,11 @@
     '.jaiProp button{margin-top:8px;border:0;border-radius:10px;background:#f0a020;color:#fff;font-size:14px;font-weight:800;padding:9px 12px;width:100%}',
     '.jaiIn{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e6eee9}',
     '#jaiInput{flex:1;border:1px solid #d8e4dc;border-radius:10px;padding:10px;font-size:14px;outline:0;font-family:inherit;min-width:0}',
-    '#jaiSend{border:0;border-radius:10px;background:#0f9d58;color:#fff;font-size:14px;font-weight:800;padding:0 16px}'
+    '#jaiSend{border:0;border-radius:10px;background:#0f9d58;color:#fff;font-size:14px;font-weight:800;padding:0 16px}',
+    '#jaiSearchBar{display:none;gap:8px;padding:8px 12px;border-bottom:1px solid #e6eee9}',
+    '#jaiSearchBar.on{display:flex}',
+    '#jaiSearch{flex:1;border:1px solid #d8e4dc;border-radius:10px;padding:9px 10px;font-size:14px;outline:0;font-family:inherit;min-width:0}',
+    '#jaiSearchClose{padding:0 8px;color:#8a9a90;font-size:16px;cursor:pointer}'
   ].join('\n');
   var st = document.createElement('style');
   st.textContent = css;
@@ -45,7 +49,8 @@
 
   var panel = document.createElement('div');
   panel.id = 'jjsAiPanel';
-  panel.innerHTML = '<div class="jaiHd"><span>🤖 跟 AI 聊：想加什么 / 想改什么</span><b id="jaiClear">🗑</b><b id="jaiClose">✕</b></div>'
+  panel.innerHTML = '<div class="jaiHd"><span>🤖 跟 AI 聊：想加什么 / 想改什么</span><b id="jaiSearchBtn">🔍</b><b id="jaiClear">🗑</b><b id="jaiClose">✕</b></div>'
+    + '<div id="jaiSearchBar"><input id="jaiSearch" placeholder="搜聊天记录（输入关键词）"><b id="jaiSearchClose">✕</b></div>'
     + '<div id="jaiMsgs"><div class="jaiTip">直接说你的想法，AI 会跟你讨论；聊清楚后它会整理成一份可提交的内容 🌳</div></div>'
     + '<div class="jaiIn"><input id="jaiInput" placeholder="比如：我想加一棵学做菜的树"><button id="jaiSend">发送</button></div>';
   document.body.appendChild(panel);
@@ -59,7 +64,9 @@
     if (Array.isArray(saved)) {
       saved.forEach(function (m) {
         if (m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content) {
-          hist.push({ role: m.role, content: m.content });
+          var item = { role: m.role, content: m.content };
+          if (typeof m.ts === 'number') item.ts = m.ts;
+          hist.push(item);
         }
       });
     }
@@ -144,7 +151,13 @@
     var txt = (input.value || '').trim();
     if (!txt) return;
     input.value = '';
-    hist.push({ role: 'user', content: txt });
+    var sbar0 = document.getElementById('jaiSearchBar');
+    if (sbar0.classList.contains('on')) {
+      sbar0.classList.remove('on');
+      document.getElementById('jaiSearch').value = '';
+      renderLast();
+    }
+    hist.push({ role: 'user', content: txt, ts: Date.now() });
     if (hist.length > 60) hist = hist.slice(-40);
     saveHist();
     addBubble('user', txt);
@@ -157,7 +170,7 @@
       busy = false;
       wait.remove();
       if (!j.ok) { saveHist(); addBubble('ai', '出错了：' + (j.error || '未知错误')); return; }
-      hist.push({ role: 'assistant', content: j.reply || '' });
+      hist.push({ role: 'assistant', content: j.reply || '', ts: Date.now() });
       saveHist();
       addBubble('ai', j.reply || '（AI 没说话）');
       if (j.proposal) addProposal(j.proposal);
@@ -168,19 +181,66 @@
     });
   }
 
+  function renderLast() {
+    msgsBox.innerHTML = '';
+    if (hist.length) {
+      var tip = document.createElement('div');
+      tip.className = 'jaiTip';
+      tip.textContent = '接着上次聊（已存 ' + hist.length + ' 条记录，更早的已收起）';
+      msgsBox.appendChild(tip);
+      hist.slice(-12).forEach(function (m) { addBubble(m.role === 'user' ? 'user' : 'ai', m.content); });
+    } else {
+      addBubble('ai', '你好！想加什么、想改什么，跟我说说～ 聊清楚后我帮你整理成一份内容，AI 审核过就上架。');
+    }
+  }
+
+  function fmtTs(ts) {
+    try {
+      var d = new Date(ts);
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+
+  // 搜聊天记录（2027-01-01）：🔍 按钮 → 搜索框 → 按关键词过滤 hist，命中的高亮显示
+  function doSearch() {
+    var q = (document.getElementById('jaiSearch').value || '').trim();
+    msgsBox.innerHTML = '';
+    if (!q) { renderLast(); return; }
+    var ql = q.toLowerCase();
+    var hits = hist.filter(function (m) { return (m.content || '').toLowerCase().indexOf(ql) >= 0; });
+    var tip = document.createElement('div');
+    tip.className = 'jaiTip';
+    tip.textContent = hits.length ? ('找到 ' + hits.length + ' 条含「' + q + '」的记录') : ('没找到含「' + q + '」的记录');
+    msgsBox.appendChild(tip);
+    hits.slice(-30).forEach(function (m) {
+      var d = document.createElement('div');
+      d.className = 'jaiM ' + (m.role === 'user' ? 'jaiU' : 'jaiA');
+      var c = (m.content || '').toLowerCase(), idx = 0, pos;
+      while ((pos = c.indexOf(ql, idx)) >= 0) {
+        if (pos > idx) d.appendChild(document.createTextNode(m.content.slice(idx, pos)));
+        var mk = document.createElement('mark');
+        mk.textContent = m.content.slice(pos, pos + q.length);
+        d.appendChild(mk);
+        idx = pos + q.length;
+      }
+      if (idx < m.content.length) d.appendChild(document.createTextNode(m.content.slice(idx)));
+      if (m.ts) {
+        var t = document.createElement('div');
+        t.style.cssText = 'font-size:11px;opacity:.65;margin-top:4px';
+        t.textContent = fmtTs(m.ts);
+        d.appendChild(t);
+      }
+      msgsBox.appendChild(d);
+    });
+    msgsBox.scrollTop = 0;
+  }
+
   btn.onclick = function () {
     panel.classList.add('on');
     if (!opened) {
       opened = true;
-      if (hist.length) {
-        var tip = document.createElement('div');
-        tip.className = 'jaiTip';
-        tip.textContent = '接着上次聊（已存 ' + hist.length + ' 条记录，更早的已收起）';
-        msgsBox.appendChild(tip);
-        hist.slice(-12).forEach(function (m) { addBubble(m.role === 'user' ? 'user' : 'ai', m.content); });
-      } else {
-        addBubble('ai', '你好！想加什么、想改什么，跟我说说～ 聊清楚后我帮你整理成一份内容，AI 审核过就上架。');
-      }
+      renderLast();
     }
     setTimeout(function () { input.focus(); }, 100);
   };
@@ -189,7 +249,28 @@
     if (!confirm('清空跟 AI 的聊天记录？')) return;
     hist = [];
     saveHist();
+    document.getElementById('jaiSearchBar').classList.remove('on');
+    document.getElementById('jaiSearch').value = '';
     msgsBox.innerHTML = '<div class="jaiTip">记录已清空，重新聊吧～</div>';
+  };
+  document.getElementById('jaiSearchBtn').onclick = function () {
+    var bar = document.getElementById('jaiSearchBar');
+    var si = document.getElementById('jaiSearch');
+    if (bar.classList.contains('on')) {
+      bar.classList.remove('on');
+      si.value = '';
+      renderLast();
+    } else {
+      bar.classList.add('on');
+      si.value = '';
+      si.focus();
+    }
+  };
+  document.getElementById('jaiSearch').addEventListener('input', doSearch);
+  document.getElementById('jaiSearchClose').onclick = function () {
+    document.getElementById('jaiSearchBar').classList.remove('on');
+    document.getElementById('jaiSearch').value = '';
+    renderLast();
   };
   document.getElementById('jaiSend').onclick = send;
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
